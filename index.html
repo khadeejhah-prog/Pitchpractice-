@@ -46,6 +46,7 @@ nav button:focus-visible,.btn:focus-visible,.line:focus-visible{outline:2px soli
 .aud p{margin:6px 0}
 .aud .fb{font-size:.9rem;color:var(--muted);border-top:1px dashed var(--line);padding-top:8px;margin-top:8px}
 /* run mode */
+.floor{display:grid;grid-template-columns:2fr 1fr;gap:10px;background:#0b0b10;border:1px solid var(--line);border-radius:14px;padding:10px;margin:4px 0 10px}.fcur,.fnext{position:relative;aspect-ratio:16/9;background:#000;border-radius:8px;overflow:hidden;border:1px solid var(--gold)}.fnext{border-color:var(--line)}.fcur img,.fcur video,.fnext img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}.fcur span,.fnext span{position:absolute;left:6px;bottom:4px;font-size:.6rem;letter-spacing:.14em;color:var(--muted);background:rgba(0,0,0,.55);padding:1px 6px;border-radius:4px}.fside{display:grid;grid-template-rows:auto 1fr;gap:8px}.fcount{display:grid;place-items:center;font-family:ui-monospace,Menlo,monospace;font-size:2.2rem;color:var(--ok);background:#120910;border-radius:8px;border:1px solid var(--line);font-variant-numeric:tabular-nums}.fcount.low{color:#E0A648}.fcount.out{color:var(--warn)}
 .clock{font-variant-numeric:tabular-nums;font-family:var(--display);font-size:4.2rem;line-height:1;text-align:center;margin:10px 0 2px}
 .clock.over{color:var(--warn)}
 .target{text-align:center;color:var(--muted);font-size:.9rem;margin-bottom:12px}
@@ -210,8 +211,9 @@ nav button:focus-visible,.btn:focus-visible,.line:focus-visible{outline:2px soli
 
 <!-- RUN -->
 <section class="view" id="v-run" hidden>
+  <div class="floor"><div class="fcur"><img id="fCur" alt="Current slide"><video id="fVid" playsinline muted preload="metadata" hidden></video><span>CURRENT · <b id="fCurN">1</b> OF 9</span></div><div class="fside"><div class="fnext"><img id="fNext" alt="Next slide"><span>NEXT</span></div><div class="fcount" id="fCount">5:00</div></div></div>
   <div class="clock" id="clock">0:00</div>
-  <div class="target" id="target">Press start, then press “Next slide” each time you click the clicker.</div>
+  <div class="target" id="target">This is the screen on the floor in front of you: current slide, next slide, countdown. Press Start, speak, and press “Next slide” each time you would click. Clips play on their own.</div>
   <div class="bar" id="bar"></div>
   <div class="legend"><span>0:00</span><span>1:00</span><span>2:00</span><span>3:00</span><span>4:00</span><span>5:00</span></div>
   <div class="runctl">
@@ -522,13 +524,13 @@ $('#wrong').innerHTML=WRONG.map(p=>`<div class="check" style="gap:14px;flex-dire
 // run mode
 let t0=null,tick=null,cur=0,marks=[];
 $('#bar').innerHTML=SLIDES.map(s=>`<span style="flex:${s.end-s.start}" title="Slide ${s.n}"></span>`).join('');
-function paintRun(){const s=SLIDES[cur];$('#runEb').textContent=`Slide ${s.n} · ${s.title}`;$('#runTgt').textContent=`target ${fmt(s.start)} – ${fmt(s.end)}`;$('#runText').innerHTML=s.lines.join('<br>');$('#runStage').innerHTML=s.stage;$$('#bar span').forEach((b,i)=>{b.className=i<cur?'done':i===cur?'now':''})}
+function paintRun(){const s=SLIDES[cur];const v=$('#fVid');$('#fCur').src=s.img;$('#fCurN').textContent=s.n;const nx=SLIDES[cur+1];$('#fNext').src=nx?nx.img:'';$('#fNext').style.visibility=nx?'visible':'hidden';if(s.clip&&t0){v.src=s.clip;v.hidden=false;$('#fCur').hidden=true;v.currentTime=0;v.play().catch(()=>{})}else{v.pause();v.hidden=true;$('#fCur').hidden=false}$('#runEb').textContent=`Slide ${s.n} · ${s.title}`;$('#runTgt').textContent=`target ${fmt(s.start)} – ${fmt(s.end)}`;$('#runText').innerHTML=s.lines.join('<br>');$('#runStage').innerHTML=s.stage;$$('#bar span').forEach((b,i)=>{b.className=i<cur?'done':i===cur?'now':''})}
 function now(){return t0?(Date.now()-t0)/1000:0}
-function loop(){const t=now();$('#clock').textContent=fmt(t);$('#clock').classList.toggle('over',t>300);const s=SLIDES[cur];const d=Math.round(t-s.start);if(t0)$('#delta').innerHTML=d>8?`You are <b class="late">${d}s behind</b> the plan on this slide. Shorten the next one.`:d<-8?`You are <b>${-d}s ahead</b>. Breathe. Pause more.`:`On time. Target for this slide ends at ${fmt(s.end)}.`}
+function loop(){const t=now();$('#clock').textContent=fmt(t);$('#clock').classList.toggle('over',t>300);const left=Math.max(0,300-t);$('#fCount').textContent=fmt(left);$('#fCount').className='fcount'+(left<=0?' out':left<=30?' low':'');const s=SLIDES[cur];if(!t0)return;const over=Math.round(t-s.end);$('#delta').innerHTML=over>0?`<b class="late">${over}s over</b> this slide's slot (ends ${fmt(s.end)}). Finish the sentence and click.`:`On time · ${-over}s left on this slide · it ends at ${fmt(s.end)}.`}
 $('#start').onclick=()=>{if(t0)return;t0=Date.now();cur=0;marks=[];tick=setInterval(loop,250);paintRun();$('#target').textContent='Speak. Press “Next slide” on every click.';$('#runLog').hidden=true};
-$('#next').onclick=()=>{if(!t0)return;const t=now();marks.push({n:SLIDES[cur].n,title:SLIDES[cur].title,t,planned:SLIDES[cur].end});if(cur<SLIDES.length-1){cur++;paintRun()}else{finish(t)}};
+$('#next').onclick=()=>{if(!t0)return;const t=now();const s=SLIDES[cur];marks.push({n:s.n,title:s.title,t,planned:s.end});const d=Math.round(t-s.end);$('#delta').innerHTML=d<-8?`Clicked <b>${-d}s early</b> on slide ${s.n}: you skipped beats or rushed. Breathe on the next one.`:d>8?`Slide ${s.n} ran <b class="late">${d}s long</b>. Trim the next one by a sentence.`:`Slide ${s.n}: on time.`;if(cur<SLIDES.length-1){cur++;paintRun()}else{finish(t)}};
 function finish(total){clearInterval(tick);const t=total;t0=null;$('#runLog').hidden=false;$('#runTotal').textContent=`${fmt(t)} total · ${t<=290?'under 4:50 ✓':t<=300?'under 5:00, tight':'OVER TIME'}`;$('#runRows').innerHTML=marks.map(m=>{const d=Math.round(m.t-m.planned);return `<div class="check" style="justify-content:space-between"><span>Slide ${m.n} · ${m.title}</span><span style="font-variant-numeric:tabular-nums;color:${Math.abs(d)<=8?'var(--ok)':'var(--warn)'}">${fmt(m.t)} (${d>=0?'+':''}${d}s)</span></div>`}).join('');const runs=store.get('runs',[]);runs.push({when:Date.now(),total:t});store.set('runs',runs.slice(-20));$('#target').textContent=`Run ${runs.length} saved. Best so far: ${fmt(Math.min(...runs.map(r=>r.total)))}.`}
-$('#reset').onclick=()=>{clearInterval(tick);t0=null;cur=0;marks=[];$('#clock').textContent='0:00';$('#clock').classList.remove('over');$('#delta').textContent='';$('#target').textContent='Press start, then press “Next slide” each time you click the clicker.';paintRun()};
+$('#reset').onclick=()=>{clearInterval(tick);t0=null;cur=0;marks=[];$('#fCount').textContent='5:00';$('#fCount').className='fcount';$('#clock').textContent='0:00';$('#clock').classList.remove('over');$('#delta').textContent='';$('#target').textContent='Press start, then press “Next slide” each time you click the clicker.';paintRun()};
 paintRun();
 
 // Q&A
